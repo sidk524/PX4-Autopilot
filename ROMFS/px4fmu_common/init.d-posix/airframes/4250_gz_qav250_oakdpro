@@ -1,0 +1,297 @@
+#!/bin/sh
+#
+# @name Gazebo QAV250 with OAK-D Pro (arl-canopy-drone)
+#
+# @type Quadrotor x
+#
+# Simulated copy of the real arl-canopy-drone QAV250 (real airframe: 4052_holybro_qav250).
+# Flight parameters are copied from the real drone's export, ws_px4_ros/current_qav_params.params
+# (PX4 1.16.2): tuning, limits, EKF2 setup and failsafes. Hardware-only settings (outputs, ports,
+# drivers, calibration, battery, circuit breakers) are not copied. Lines marked "sim-only" differ
+# from the real drone on purpose.
+#
+# Position: like the real drone, no GPS and no compass. EKF2 fuses external vision (simulated
+# Vicon = Gazebo ground truth, see slam_navigation_launch.py simulation:=true use_vicon:=true
+# fuse_vicon:=true), the downward rangefinder (height reference) and optical flow.
+#
+
+. ${R}etc/init.d/rc.mc_defaults
+
+PX4_SIMULATOR=${PX4_SIMULATOR:=gz}
+PX4_GZ_WORLD=${PX4_GZ_WORLD:=obstacle_course}
+PX4_SIM_MODEL=${PX4_SIM_MODEL:=qav250_oakdpro}
+# Spawn base_link 0.06 m up so the feet rest on the ground (the model frame is base_link)
+PX4_GZ_MODEL_POSE=${PX4_GZ_MODEL_POSE:=0,0,0.06}
+
+# sim-only: Gazebo motor interface. Rotor speed limits in rad/s match the qav250 model's motors.
+param set-default SIM_GZ_EN 1
+param set-default SIM_GZ_EC_FUNC1 101
+param set-default SIM_GZ_EC_FUNC2 102
+param set-default SIM_GZ_EC_FUNC3 103
+param set-default SIM_GZ_EC_FUNC4 104
+param set-default SIM_GZ_EC_MIN1 250
+param set-default SIM_GZ_EC_MIN2 250
+param set-default SIM_GZ_EC_MIN3 250
+param set-default SIM_GZ_EC_MIN4 250
+param set-default SIM_GZ_EC_MAX1 2600
+param set-default SIM_GZ_EC_MAX2 2600
+param set-default SIM_GZ_EC_MAX3 2600
+param set-default SIM_GZ_EC_MAX4 2600
+
+# sim-only: no simulated GPS (the real drone has GPS hardware but does not fuse it: EKF2_GPS_CTRL 0)
+param set-default SYS_HAS_GPS 0
+param set-default SIM_GPS_USED 0
+
+# sim-only: no RC or joystick in simulation, so stick input is disabled and not required for arming
+# (the real drone uses 0, RC only). Arm in Hold/Takeoff, then switch to the auto navigation mode.
+# Without GPS there is no global position until slam_navigation_launch.py sets the EKF2 origin.
+param set-default COM_RC_IN_MODE 4
+
+# sim-only: the real hover throttle (0.25) comes from the real ESC/motor curve. For the simulated
+# motors hover is ~(1440-250)/(2600-250) = 0.5; the hover thrust estimator (MPC_USE_HTE) refines it.
+param set-default MPC_THR_HOVER 0.5
+
+# Attitude and rate control
+param set-default MC_ACRO_EXPO 0
+param set-default MC_ACRO_EXPO_Y 0
+param set-default MC_ACRO_P_MAX 100.0
+param set-default MC_ACRO_R_MAX 100.0
+param set-default MC_ACRO_SUPEXPO 0
+param set-default MC_ACRO_SUPEXPOY 0
+param set-default MC_ACRO_Y_MAX 100.0
+param set-default MC_AIRMODE 0
+param set-default MC_AT_APPLY 1
+param set-default MC_AT_EN 1
+param set-default MC_AT_RISE_TIME 0.14
+param set-default MC_AT_START 0
+param set-default MC_AT_SYSID_AMP 0.7
+param set-default MC_BAT_SCALE_EN 0
+param set-default MC_MAN_TILT_TAU 0
+param set-default MC_ORBIT_RAD_MAX 1000.0
+param set-default MC_ORBIT_YAW_MOD 0
+param set-default MC_PITCHRATE_D 0.0012
+param set-default MC_PITCHRATE_FF 0
+param set-default MC_PITCHRATE_I 0.35
+param set-default MC_PITCHRATE_K 0.4
+param set-default MC_PITCHRATE_MAX 1200.0
+param set-default MC_PITCHRATE_P 0.082
+param set-default MC_PITCH_P 8
+param set-default MC_PR_INT_LIM 0.3
+param set-default MC_ROLLRATE_D 0.0012
+param set-default MC_ROLLRATE_FF 0
+param set-default MC_ROLLRATE_I 0.3
+param set-default MC_ROLLRATE_K 0.35
+param set-default MC_ROLLRATE_MAX 1200.0
+param set-default MC_ROLLRATE_P 0.076
+param set-default MC_ROLL_P 8
+param set-default MC_RR_INT_LIM 0.3
+param set-default MC_SLOW_DEF_HVEL 3
+param set-default MC_SLOW_DEF_VVEL 1
+param set-default MC_SLOW_DEF_YAWR 45
+param set-default MC_SLOW_MAP_HVEL 0
+param set-default MC_SLOW_MAP_PTCH 0
+param set-default MC_SLOW_MAP_VVEL 0
+param set-default MC_SLOW_MAP_YAWR 0
+param set-default MC_SLOW_MIN_HVEL 0.3
+param set-default MC_SLOW_MIN_VVEL 0.3
+param set-default MC_SLOW_MIN_YAWR 3
+param set-default MC_YAWRATE_D 0
+param set-default MC_YAWRATE_FF 0
+param set-default MC_YAWRATE_I 0.3
+param set-default MC_YAWRATE_K 1.2
+param set-default MC_YAWRATE_MAX 600.0
+param set-default MC_YAWRATE_P 0.25
+param set-default MC_YAW_P 4
+param set-default MC_YAW_TQ_CUTOFF 2
+param set-default MC_YAW_WEIGHT 0.4
+param set-default MC_YR_INT_LIM 0.3
+
+# IMU filtering
+param set-default IMU_ACCEL_CUTOFF 30.0
+param set-default IMU_DGYRO_CUTOFF 45
+param set-default IMU_GYRO_CUTOFF 120.0
+param set-default IMU_GYRO_NF0_BW 20.0
+param set-default IMU_GYRO_NF0_FRQ 0
+param set-default IMU_GYRO_NF1_BW 20.0
+param set-default IMU_GYRO_NF1_FRQ 0
+param set-default IMU_GYRO_RATEMAX 800
+param set-default IMU_INTEG_RATE 200
+
+# Thrust model
+param set-default THR_MDL_FAC 0.3
+
+# Position control and limits
+param set-default MPC_ACC_DECOUPLE 1
+param set-default MPC_ACC_DOWN_MAX 3
+param set-default MPC_ACC_HOR 3
+param set-default MPC_ACC_HOR_MAX 5
+param set-default MPC_ACC_UP_MAX 4
+param set-default MPC_ALT_MODE 2
+param set-default MPC_HOLD_DZ 0.1
+param set-default MPC_HOLD_MAX_XY 0.8
+param set-default MPC_HOLD_MAX_Z 0.6
+param set-default MPC_JERK_AUTO 4
+param set-default MPC_JERK_MAX 8
+param set-default MPC_LAND_ALT1 10.0
+param set-default MPC_LAND_ALT2 5
+param set-default MPC_LAND_ALT3 1
+param set-default MPC_LAND_CRWL 0.3
+param set-default MPC_LAND_RADIUS 1000.0
+param set-default MPC_LAND_RC_HELP 0
+param set-default MPC_LAND_SPEED 0.7
+param set-default MPC_MANTHR_MIN 0
+param set-default MPC_MAN_TILT_MAX 60.0
+param set-default MPC_MAN_Y_MAX 150.0
+param set-default MPC_MAN_Y_TAU 0.08
+param set-default MPC_POS_MODE 4
+param set-default MPC_THR_CURVE 1
+param set-default MPC_THR_MAX 1
+param set-default MPC_THR_MIN 0.05
+param set-default MPC_THR_XY_MARG 0.3
+param set-default MPC_TILTMAX_AIR 45
+param set-default MPC_TILTMAX_LND 12
+param set-default MPC_TKO_RAMP_T 3
+param set-default MPC_TKO_SPEED 1.5
+param set-default MPC_USE_HTE 1
+param set-default MPC_VELD_LP 5
+param set-default MPC_VEL_LP 0
+param set-default MPC_VEL_MANUAL 10.0
+param set-default MPC_VEL_MAN_BACK -1
+param set-default MPC_VEL_MAN_SIDE -1
+param set-default MPC_VEL_NF_BW 5
+param set-default MPC_VEL_NF_FRQ 0
+param set-default MPC_XY_CRUISE 5
+param set-default MPC_XY_ERR_MAX 2
+param set-default MPC_XY_MAN_EXPO 0.6
+param set-default MPC_XY_P 0.95
+param set-default MPC_XY_TRAJ_P 0.5
+param set-default MPC_XY_VEL_ALL -10.0
+param set-default MPC_XY_VEL_D_ACC 0.2
+param set-default MPC_XY_VEL_I_ACC 0.4
+param set-default MPC_XY_VEL_MAX 12
+param set-default MPC_XY_VEL_P_ACC 1.8
+param set-default MPC_YAWRAUTO_ACC 60.0
+param set-default MPC_YAWRAUTO_MAX 45
+param set-default MPC_YAW_EXPO 0.6
+param set-default MPC_YAW_MODE 0
+param set-default MPC_Z_MAN_EXPO 0.6
+param set-default MPC_Z_P 1
+param set-default MPC_Z_VEL_ALL -3
+param set-default MPC_Z_VEL_D_ACC 0
+param set-default MPC_Z_VEL_I_ACC 1.7
+param set-default MPC_Z_VEL_MAX_DN 1.5
+param set-default MPC_Z_VEL_MAX_UP 3
+param set-default MPC_Z_VEL_P_ACC 4
+param set-default MPC_Z_V_AUTO_DN 1.5
+param set-default MPC_Z_V_AUTO_UP 3
+
+# Control allocation (unit-less X geometry, as on the real drone)
+param set-default CA_AIRFRAME 0
+param set-default CA_METHOD 2
+param set-default CA_ROTOR0_AX 0
+param set-default CA_ROTOR0_AY 0
+param set-default CA_ROTOR0_AZ -1
+param set-default CA_ROTOR0_CT 6.5
+param set-default CA_ROTOR0_KM 0.05
+param set-default CA_ROTOR0_PX 1
+param set-default CA_ROTOR0_PY 1
+param set-default CA_ROTOR0_PZ 0
+param set-default CA_ROTOR1_AX 0
+param set-default CA_ROTOR1_AY 0
+param set-default CA_ROTOR1_AZ -1
+param set-default CA_ROTOR1_CT 6.5
+param set-default CA_ROTOR1_KM 0.05
+param set-default CA_ROTOR1_PX -1
+param set-default CA_ROTOR1_PY -1
+param set-default CA_ROTOR1_PZ 0
+param set-default CA_ROTOR2_AX 0
+param set-default CA_ROTOR2_AY 0
+param set-default CA_ROTOR2_AZ -1
+param set-default CA_ROTOR2_CT 6.5
+param set-default CA_ROTOR2_KM -0.05
+param set-default CA_ROTOR2_PX 1
+param set-default CA_ROTOR2_PY -1
+param set-default CA_ROTOR2_PZ 0
+param set-default CA_ROTOR3_AX 0
+param set-default CA_ROTOR3_AY 0
+param set-default CA_ROTOR3_AZ -1
+param set-default CA_ROTOR3_CT 6.5
+param set-default CA_ROTOR3_KM -0.05
+param set-default CA_ROTOR3_PX -1
+param set-default CA_ROTOR3_PY 1
+param set-default CA_ROTOR3_PZ 0
+param set-default CA_ROTOR_COUNT 4
+
+# EKF2: external vision, rangefinder height, optical flow, no GPS
+param set-default EKF2_BARO_CTRL 1
+param set-default EKF2_BARO_DELAY 0
+param set-default EKF2_BARO_GATE 5
+param set-default EKF2_BARO_NOISE 3.5
+param set-default EKF2_EVA_NOISE 0.1
+param set-default EKF2_EVP_GATE 5
+param set-default EKF2_EVP_NOISE 0.1
+param set-default EKF2_EVV_GATE 3
+param set-default EKF2_EVV_NOISE 0.1
+param set-default EKF2_EV_CTRL 15
+param set-default EKF2_EV_DELAY 0
+param set-default EKF2_EV_NOISE_MD 0
+param set-default EKF2_EV_POS_X 0
+param set-default EKF2_EV_POS_Y 0
+param set-default EKF2_EV_POS_Z 0
+param set-default EKF2_EV_QMIN 0
+param set-default EKF2_GPS_CTRL 0
+param set-default EKF2_HGT_REF 2
+param set-default EKF2_IMU_CTRL 7
+param set-default EKF2_MAG_TYPE 0
+param set-default EKF2_NOAID_NOISE 10.0
+param set-default EKF2_NOAID_TOUT 5000000
+param set-default EKF2_OF_CTRL 1
+param set-default EKF2_OF_DELAY 20.0
+param set-default EKF2_OF_GATE 3
+param set-default EKF2_OF_GYR_SRC 0
+param set-default EKF2_OF_N_MAX 0.5
+param set-default EKF2_OF_N_MIN 0.15
+param set-default EKF2_OF_POS_X 0
+param set-default EKF2_OF_POS_Y 0
+param set-default EKF2_OF_POS_Z 0
+param set-default EKF2_OF_QMIN 1
+param set-default EKF2_OF_QMIN_GND 0
+param set-default EKF2_RNG_A_HMAX 5
+param set-default EKF2_RNG_A_IGATE 1
+param set-default EKF2_RNG_A_VMAX 1
+param set-default EKF2_RNG_CTRL 2
+param set-default EKF2_RNG_DELAY 5
+param set-default EKF2_RNG_FOG 1
+param set-default EKF2_RNG_GATE 5
+param set-default EKF2_RNG_K_GATE 1
+param set-default EKF2_RNG_NOISE 0.1
+param set-default EKF2_RNG_PITCH 0
+param set-default EKF2_RNG_POS_X 0
+param set-default EKF2_RNG_POS_Y 0
+param set-default EKF2_RNG_POS_Z 0
+param set-default EKF2_RNG_QLTY_T 1
+param set-default EKF2_RNG_SFE 0.05
+
+# Optical flow sensor limits
+param set-default SENS_FLOW_MAXHGT 100.0
+param set-default SENS_FLOW_MAXR 8
+param set-default SENS_FLOW_MINHGT 0.08
+
+# Sensors present
+param set-default SYS_HAS_BARO 1
+param set-default SYS_HAS_MAG 0
+
+# Failsafes
+param set-default COM_ARM_WO_GPS 1
+param set-default COM_DISARM_LAND 2
+param set-default COM_DISARM_PRFLT 10.0
+param set-default COM_DL_LOSS_T 10
+param set-default COM_LOW_BAT_ACT 0
+param set-default COM_OF_LOSS_T 1
+param set-default COM_POS_FS_EPH 5
+param set-default COM_POS_LOW_ACT 3
+param set-default COM_POS_LOW_EPH -1
+param set-default COM_RC_LOSS_T 0.5
+param set-default GF_ACTION 2
+param set-default NAV_DLL_ACT 0
+param set-default NAV_RCL_ACT 2

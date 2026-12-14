@@ -53,9 +53,12 @@ if [ -z "${PX4_GZ_STANDALONE}" ]; then
 
 		${gz_command} ${gz_sub_command} --verbose=${GZ_VERBOSE:=1} -r -s "${PX4_GZ_WORLDS}/${PX4_GZ_WORLD}.sdf" &
 
+		# The GUI is started after the vehicle model is spawned (see below):
+		# starting it here races the model spawn, and the GUI's initial scene
+		# snapshot can miss the vehicle, leaving it invisible in the GUI for
+		# the whole session.
 		if [ -z "${HEADLESS}" ]; then
-			echo "INFO  [init] Starting gz gui"
-			${gz_command} ${gz_sub_command} -g > /dev/null 2>&1 &
+			start_gui_after_spawn=1
 		fi
 
 	else
@@ -129,6 +132,12 @@ if [ -n "${PX4_SIM_MODEL#*gz_}" ] && [ -z "${PX4_GZ_MODEL_NAME}" ]; then
 	# Wait for model to spawn
 	sleep 1
 
+	# Start the GUI now that the vehicle model is part of the scene
+	if [ -n "${start_gui_after_spawn}" ]; then
+		echo "INFO  [init] Starting gz gui"
+		${gz_command} ${gz_sub_command} -g > /dev/null 2>&1 &
+	fi
+
 	# Start gz_bridge
 	if ! gz_bridge start -w "${PX4_GZ_WORLD}" -n "${MODEL_NAME_INSTANCE}"; then
 		echo "ERROR [init] gz_bridge failed to start and spawn model"
@@ -145,6 +154,12 @@ if [ -n "${PX4_SIM_MODEL#*gz_}" ] && [ -z "${PX4_GZ_MODEL_NAME}" ]; then
 
 	# Set up camera to follow the model if requested
 	if [ -n "${PX4_GZ_FOLLOW}" ]; then
+
+		# If the GUI was just started, give it time to subscribe to /gui/follow
+		# so the follow request below is not lost.
+		if [ -n "${start_gui_after_spawn}" ]; then
+			sleep 3
+		fi
 
 		echo "INFO  [init] Setting camera to follow ${MODEL_NAME_INSTANCE}"
 
