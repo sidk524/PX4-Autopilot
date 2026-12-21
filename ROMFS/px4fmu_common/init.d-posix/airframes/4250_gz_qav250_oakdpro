@@ -20,8 +20,11 @@
 PX4_SIMULATOR=${PX4_SIMULATOR:=gz}
 PX4_GZ_WORLD=${PX4_GZ_WORLD:=obstacle_course}
 PX4_SIM_MODEL=${PX4_SIM_MODEL:=qav250_oakdpro}
-# Spawn base_link 0.06 m up so the feet rest on the ground (the model frame is base_link)
-PX4_GZ_MODEL_POSE=${PX4_GZ_MODEL_POSE:=0,0,0.06}
+# Spawn base_link exactly where it rests: 0.055 m up, the feet touching the ground (the model frame
+# is base_link). It used to spawn at 0.06 and drop 5 mm; when EKF2 happened to take its initial
+# level from the accelerometer during that 32 ms of free fall, it started 8-11 deg off level, its
+# velocity ran away and it took over a minute to recover (arming refused meanwhile).
+PX4_GZ_MODEL_POSE=${PX4_GZ_MODEL_POSE:=0,0,0.055}
 
 # sim-only: Gazebo motor interface. Rotor speed limits in rad/s match the qav250 model's motors.
 param set-default SIM_GZ_EN 1
@@ -50,6 +53,12 @@ param set-default COM_RC_IN_MODE 4
 # sim-only: the real hover throttle (0.25) comes from the real ESC/motor curve. For the simulated
 # motors hover is ~(1440-250)/(2600-250) = 0.5; the hover thrust estimator (MPC_USE_HTE) refines it.
 param set-default MPC_THR_HOVER 0.5
+
+# sim-only: do not save accelerometer/gyro offsets learned in flight (the real drone keeps the
+# default, 1). The simulated IMU has none, and offsets saved by an earlier simulated flight
+# (CAL_ACC0_XOFF 0.08 m/s^2) made the body's gravity direction 0.47 deg wrong, which shifted the
+# camera tilt estimate by the same amount.
+param set-default SENS_IMU_AUTOCAL 0
 
 # Attitude and rate control
 param set-default MC_ACRO_EXPO 0
