@@ -12,7 +12,8 @@
 #
 # Position: like the real drone, no GPS and no compass. EKF2 fuses external vision (simulated
 # Vicon = Gazebo ground truth, see slam_navigation_launch.py simulation:=true use_vicon:=true
-# fuse_vicon:=true), the downward rangefinder (height reference) and optical flow.
+# fuse_vicon:=true), which is also the height reference, and the barometer. The rangefinder and
+# optical flow were taken off the real drone and the model; their settings below have no effect.
 #
 
 . ${R}etc/init.d/rc.mc_defaults
@@ -249,7 +250,9 @@ param set-default EKF2_EV_POS_Y 0
 param set-default EKF2_EV_POS_Z 0
 param set-default EKF2_EV_QMIN 0
 param set-default EKF2_GPS_CTRL 0
-param set-default EKF2_HGT_REF 2
+# Height reference: external vision. The drone no longer has a rangefinder (2, the value in the real
+# drone's export); with 2 and no rangefinder EKF2 followed the barometer, up to 0.74 m off.
+param set-default EKF2_HGT_REF 3
 param set-default EKF2_IMU_CTRL 7
 param set-default EKF2_MAG_TYPE 0
 param set-default EKF2_NOAID_NOISE 10.0
